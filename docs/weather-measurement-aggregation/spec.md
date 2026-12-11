@@ -1,4 +1,4 @@
-# Weather Station Aggregation
+# Weather Measurement Aggregation
 
 The service accepts weather measurements as a UTF-8 JSON Lines (JSONL) stream in the body of an HTTP request. The response contains the minimum, mean, and maximum temperatures for each station. Every request requires the service's single API key, set through application configuration.
 

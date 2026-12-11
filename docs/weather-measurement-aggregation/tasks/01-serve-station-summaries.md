@@ -1,8 +1,8 @@
-# Serve station aggregates over HTTP
+# Serve station summaries over HTTP
 
 ## Specification
 
-A caller sends a UTF-8 JSONL stream to `POST /weather/aggregate` with `Authorization: Bearer <api-key>`. The service uses a single key from configuration. The request and successful response use `text/plain; charset=utf-8`.
+A caller sends a UTF-8 JSONL stream to `POST /measurements/aggregate` with `Authorization: Bearer <api-key>`. The service uses a single key from configuration. The request and successful response use `text/plain; charset=utf-8`.
 
 Accept one measurement object per line. `stationName` is a string occupying 1–100 UTF-8 bytes after decoding. `temperature` is a number from `-99.9` to `99.9` inclusive, written in fixed-point notation with exactly one fractional digit. Accept up to 1,000,000,000 measurements per request, including streams larger than 10 GB.
 
@@ -21,9 +21,9 @@ Return one JSONL object per station after validating the complete stream. Group 
 
 ### Required constraints
 
-Create `Weather.slnx` at the repository root. Add `src/Weather.Api/Weather.Api.csproj` and the separate API test projects in `tests/Weather.Api.UnitTests/` and `tests/Weather.Api.IntegrationTests/`. Name each test project after its directory.
+Create `Broadridge.Weather.slnx` at the repository root. Add `src/Broadridge.Weather.Api/Broadridge.Weather.Api.csproj` and the separate API test projects in `tests/Broadridge.Weather.Api.UnitTests/` and `tests/Broadridge.Weather.Api.IntegrationTests/`. Name each test project after its directory.
 
-Use ASP.NET Core Minimal API with three boundaries. The reader uses `StreamReader.ReadLineAsync` and `System.Text.Json` to yield validated measurements as `IAsyncEnumerable<StationMeasurement>`. The aggregator uses a request-local dictionary with culture-independent, case-insensitive station keys. Store `decimal` min, max and sum plus a count. Divide sum by count without rounding to tenths, format each output name once using invariant lowercase followed by invariant `ToTitleCase` and sort with `StringComparer.InvariantCulture`. The HTTP handler authenticates, composes these steps and maps input errors to HTTP responses. Configure the route's body-size limit before reading.
+Use ASP.NET Core Minimal API with three boundaries. The reader uses `StreamReader.ReadLineAsync` and `System.Text.Json` to yield validated measurements as `IAsyncEnumerable<Measurement>`. The aggregator uses a request-local dictionary with culture-independent, case-insensitive station keys. Store `decimal` min, max and sum plus a count. Divide sum by count without rounding to tenths, format each output name once using invariant lowercase followed by invariant `ToTitleCase` and sort with `StringComparer.InvariantCulture`. The HTTP handler authenticates, composes these steps and maps input errors to HTTP responses. Configure the route's body-size limit before reading.
 
 ### Proposed approach
 

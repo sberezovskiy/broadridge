@@ -1,4 +1,4 @@
-# Submit generated measurements from the CLI
+# Submit generated measurements from the test client
 
 ## Specification
 
@@ -6,14 +6,14 @@ The .NET console test client exercises the weather service. A user configures a 
 
 ## Acceptance
 
-- [ ] With the service running, the client generates exactly the configured number of valid JSONL measurements and submits them to `POST /weather/aggregate` using the configured Bearer API key.
+- [ ] With the service running, the client generates exactly the configured number of valid JSONL measurements and submits them to `POST /measurements/aggregate` using the configured Bearer API key.
 - [ ] The client prints the successful response as JSONL. Each printed row contains the station name, minimum, mean, and maximum returned by the service, in the same order.
 
 ## Design
 
 ### Required constraints
 
-Add `src/Weather.Api.TestClient/Weather.Api.TestClient.csproj` to the root `Weather.slnx` created by the API task.
+Add `src/Broadridge.Weather.TestClient/Broadridge.Weather.TestClient.csproj` to the root `Broadridge.Weather.slnx` created by the API task.
 
 The API task supplies the server contract. Send `Authorization: Bearer <api-key>` and `Content-Type: text/plain; charset=utf-8`. A successful response uses the same content type and carries sorted JSONL with `stationName`, `min`, `mean`, and `max`. Generate directly into the request stream and read the response as a stream.
 
