@@ -8,6 +8,7 @@ The .NET console test client exercises the weather service. A user configures a 
 
 - [ ] With the service running, the client generates exactly the configured number of valid JSONL measurements and submits them to `POST /measurements/aggregate` using the configured Bearer API key.
 - [ ] The client prints the successful response as JSONL. Each printed row contains the station name, minimum, mean, and maximum returned by the service, in the same order.
+- [ ] A one-time run with 1,000,000,000 measurements succeeds against the service, and the README reports its duration.
 
 ## Design
 
@@ -21,4 +22,4 @@ The API task supplies the server contract. Send `Authorization: Bearer <api-key>
 
 Use `HttpClient` with streaming request content. Check the configured count against the number of JSONL records in the outgoing request.
 
-Add a build and run example to the root README. Run it against the service with a count of one and a valid key. Expect one JSONL record on standard output with equal `min`, `mean`, and `max`.
+Add a build and run example to the root README. Run it against the service with a count of one and a valid key. Expect one JSONL record on standard output with equal `min`, `mean`, and `max`. Then run it once with 1,000,000,000 measurements: no automated test checks that the service accepts a submission of that size.

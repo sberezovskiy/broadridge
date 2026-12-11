@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitignore" />
+    <File Path="global.json" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Broadridge.Weather.Api/Broadridge.Weather.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Broadridge.Weather.Api.IntegrationTests/Broadridge.Weather.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Broadridge.Weather.Api.UnitTests/Broadridge.Weather.Api.UnitTests.csproj" />
+  </Folder>
+</Solution>
