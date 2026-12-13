@@ -95,6 +95,7 @@ public sealed class MeasurementReaderTests
     [InlineData("""{"temperature":12.0}""", TestDisplayName = "No station name")]
     [InlineData("""{"stationName":"Whatever"}""", TestDisplayName = "No temperature")]
     [InlineData("""{"stationName":null,"temperature":12.0}""", TestDisplayName = "Station name that is not a string")]
+    [InlineData("""{"stationName":"\ud800","temperature":12.0}""", TestDisplayName = "Station name with an unpaired surrogate")]
     [InlineData("""{"stationName":"Whatever","temperature":"12.0"}""", TestDisplayName = "Temperature that is not a number")]
     [InlineData("""["Whatever",12.0]""", TestDisplayName = "Not an object")]
     public async Task Rejects_json_that_is_not_a_measurement(string line)
@@ -102,6 +103,25 @@ public sealed class MeasurementReaderTests
         var read = () => ReadAsync(line);
 
         await read.Should().ThrowAsync<InvalidMeasurementException>();
+    }
+
+    [Fact]
+    public async Task Reports_a_line_that_is_not_valid_UTF8()
+    {
+        byte[] jsonl =
+        [
+            .. """
+            {"stationName":"Hamburg","temperature":12.0}
+            {"stationName":"Ham
+            """u8,
+            0xFF,
+            .. """burg","temperature":12.0}"""u8,
+        ];
+
+        var read = () => ReadAsync(jsonl);
+
+        var rejection = await read.Should().ThrowAsync<InvalidMeasurementException>();
+        rejection.Which.LineNumber.Should().Be(2);
     }
 
     [Theory]
@@ -147,9 +167,12 @@ public sealed class MeasurementReaderTests
         rejection.Which.LineNumber.Should().Be(3);
     }
 
-    private static async Task<List<Measurement>> ReadAsync(string jsonl, long maxMeasurements = long.MaxValue)
+    private static Task<List<Measurement>> ReadAsync(string jsonl, long maxMeasurements = long.MaxValue) =>
+        ReadAsync(Encoding.UTF8.GetBytes(jsonl), maxMeasurements);
+
+    private static async Task<List<Measurement>> ReadAsync(byte[] jsonl, long maxMeasurements = long.MaxValue)
     {
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(jsonl));
+        using var stream = new MemoryStream(jsonl);
         return await MeasurementReader
             .ReadAllAsync(stream, maxMeasurements, TestContext.Current.CancellationToken)
             .ToListAsync();

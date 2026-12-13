@@ -10,12 +10,13 @@ Return one JSONL object per station after validating the complete stream. Group 
 
 ## Acceptance
 
-- [ ] A missing or incorrect Bearer key is rejected before the request body is processed.
-- [ ] Given `ST. JOHN'S` at `12.0` and `st. john's` at `12.1` followed by `hamburg` at `-1.0`, the response is `200` with two JSONL rows. `Hamburg` is first with all three statistics equal to `-1.0`. `St. John's` follows with `min` `12.0`, `mean` `12.05`, and `max` `12.1`.
-- [ ] The service accepts the stated name and temperature boundaries, including a multibyte name occupying 100 bytes. Names of 0 or 101 bytes are rejected. For temperature, `12.0` is valid. Inputs such as `12`, `1.2e1`, `12.00`, `12.01`, and `100.0` are invalid.
-- [ ] An authenticated request with a zero-byte body returns `200 OK` with an empty body.
-- [ ] A valid final record is accepted without a trailing newline. A malformed record, blank line, or invalid measurement yields `400` with `application/problem+json`, the first offending line number counted from 1, and its reason.
-- [ ] With `MaxMeasurements` set to 2, a third measurement yields `413` with `application/problem+json` and line number 3.
+- [x] The service refuses to start without an API key or with `MaxMeasurements` below 1.
+- [x] A missing or incorrect Bearer key is rejected before the request body is processed.
+- [x] Given `ST. JOHN'S` at `12.0` and `st. john's` at `12.1` followed by `hamburg` at `-1.0`, the response is `200` with two JSONL rows. `Hamburg` is first with all three statistics equal to `-1.0`. `St. John's` follows with `min` `12.0`, `mean` `12.05`, and `max` `12.1`.
+- [x] The service accepts the stated name and temperature boundaries, including a multibyte name occupying 100 bytes. Names of 0 or 101 bytes, invalid UTF-8, and unpaired surrogate escapes are rejected. For temperature, `12.0` is valid. Inputs such as `12`, `1.2e1`, `12.00`, `12.01`, and `100.0` are invalid.
+- [x] An authenticated request with a zero-byte body returns `200 OK` with an empty body.
+- [x] A valid final record is accepted without a trailing newline. A malformed record, blank line, or invalid measurement yields `400` with `application/problem+json`, the first offending line number counted from 1, and its reason.
+- [x] With `MaxMeasurements` set to 2, a third measurement yields `413` with `application/problem+json` and line number 3.
 
 ## Design
 

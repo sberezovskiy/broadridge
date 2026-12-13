@@ -77,6 +77,30 @@ public sealed class MeasurementAggregationTests : IAsyncDisposable
         problem.LineNumber.Should().Be(3);
     }
 
+    [Theory]
+    [InlineData("", TestDisplayName = "An empty API key")]
+    [InlineData(" ", TestDisplayName = "An API key of spaces only")]
+    public void Refuses_to_start_without_an_API_key(string apiKey)
+    {
+        using var factory = apiFactory.WithWebHostBuilder(builder => builder.UseSetting("ApiKey", apiKey));
+
+        var start = () => factory.CreateClient();
+
+        start.Should().Throw<InvalidOperationException>().WithMessage("*ApiKey*");
+    }
+
+    [Theory]
+    [InlineData("0", TestDisplayName = "Zero")]
+    [InlineData("-1", TestDisplayName = "A negative number")]
+    public void Refuses_to_start_with_a_measurement_limit_below_one(string maxMeasurements)
+    {
+        using var factory = apiFactory.WithWebHostBuilder(builder => builder.UseSetting("MaxMeasurements", maxMeasurements));
+
+        var start = () => factory.CreateClient();
+
+        start.Should().Throw<InvalidOperationException>().WithMessage("*MaxMeasurements*");
+    }
+
     [Theory(Timeout = 10_000)]
     [InlineData(null, TestDisplayName = "Without an API key")]
     [InlineData("wrong", TestDisplayName = "With an incorrect API key")]
