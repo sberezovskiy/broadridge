@@ -1,6 +1,8 @@
 using System.IO.Pipelines;
 using System.Net;
+using System.Text;
 using AwesomeAssertions;
+using Microsoft.Extensions.Options;
 
 namespace Broadridge.Weather.Api.IntegrationTests;
 
@@ -57,6 +59,21 @@ public sealed class MeasurementAggregationTests : IAsyncDisposable
         problem.Detail.Should().Contain("temperature");
     }
 
+    [Theory]
+    [InlineData("application/x-www-form-urlencoded", TestDisplayName = "Form data")]
+    [InlineData("application/json", TestDisplayName = "JSON")]
+    public async Task Rejects_a_submission_that_is_not_plain_text(string contentType)
+    {
+        var api = new WeatherApiDriver(apiFactory.CreateClient(), ApiFactory.ApiKey);
+        var measurements = new StringContent(
+            """{"stationName":"Hamburg","temperature":12.0}""", Encoding.UTF8, contentType);
+
+        var aggregate = () => api.AggregateAsync(measurements, cancellationToken);
+
+        var rejection = await aggregate.Should().ThrowAsync<ApiException>();
+        rejection.Which.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+    }
+
     [Fact]
     public async Task Rejects_measurements_over_the_configured_limit()
     {
@@ -86,7 +103,7 @@ public sealed class MeasurementAggregationTests : IAsyncDisposable
 
         var start = () => factory.CreateClient();
 
-        start.Should().Throw<InvalidOperationException>().WithMessage("*ApiKey*");
+        start.Should().Throw<OptionsValidationException>().WithMessage("*ApiKey*");
     }
 
     [Theory]
@@ -98,7 +115,7 @@ public sealed class MeasurementAggregationTests : IAsyncDisposable
 
         var start = () => factory.CreateClient();
 
-        start.Should().Throw<InvalidOperationException>().WithMessage("*MaxMeasurements*");
+        start.Should().Throw<OptionsValidationException>().WithMessage("*MaxMeasurements*");
     }
 
     [Theory(Timeout = 10_000)]

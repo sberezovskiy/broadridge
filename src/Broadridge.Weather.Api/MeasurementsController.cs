@@ -1,13 +1,15 @@
-using System.Net.Http.Headers;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Broadridge.Weather.Api;
 
-public static class MeasurementAggregationEndpoint
+[ApiController]
+[Authorize]
+[Route("measurements")]
+public sealed class MeasurementsController(IOptions<SubmissionOptions> options) : ControllerBase
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -15,34 +17,16 @@ public static class MeasurementAggregationEndpoint
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public static IEndpointConventionBuilder MapMeasurementAggregation(
-        this IEndpointRouteBuilder endpoints,
-        string apiKey,
-        long maxMeasurements) =>
-        endpoints
-            .MapPost(
-                "/measurements/aggregate",
-                (HttpContext context, CancellationToken cancellationToken) =>
-                    AggregateAsync(context, apiKey, maxMeasurements, cancellationToken))
-            // The specification limits measurements, not bytes.
-            .WithMetadata(new DisableRequestSizeLimitAttribute());
-
-    private static async Task<IResult> AggregateAsync(
-        HttpContext context,
-        string apiKey,
-        long maxMeasurements,
-        CancellationToken cancellationToken)
+    [HttpPost("aggregate")]
+    // Without it, MVC reads a form body before the action and leaves the stream empty.
+    [Consumes("text/plain")]
+    [DisableRequestSizeLimit] // The specification limits measurements, not bytes.
+    public async Task<IResult> Aggregate(CancellationToken cancellationToken)
     {
-        if (!HasApiKey(context.Request, apiKey))
-        {
-            context.Response.Headers.WWWAuthenticate = "Bearer";
-            return Results.Unauthorized();
-        }
-
         var aggregator = new MeasurementAggregator();
         try
         {
-            var measurements = MeasurementReader.ReadAllAsync(context.Request.Body, maxMeasurements, cancellationToken);
+            var measurements = MeasurementReader.ReadAllAsync(Request.Body, options.Value.MaxMeasurements, cancellationToken);
             await foreach (var measurement in measurements)
                 aggregator.Add(measurement);
         }
@@ -60,14 +44,6 @@ public static class MeasurementAggregationEndpoint
             body => WriteJsonLinesAsync(body, summaries, cancellationToken),
             "text/plain; charset=utf-8");
     }
-
-    // A constant-time comparison does not reveal how much of a guessed key is right.
-    private static bool HasApiKey(HttpRequest request, string apiKey) =>
-        AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var authorization)
-        && authorization.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase)
-        && CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(authorization.Parameter ?? ""),
-            Encoding.UTF8.GetBytes(apiKey));
 
     private static IResult LineProblem(int statusCode, long lineNumber, string reason) =>
         Results.Problem(

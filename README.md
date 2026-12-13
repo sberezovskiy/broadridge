@@ -4,18 +4,22 @@ An ASP.NET Core service that takes a stream of weather measurements and returns 
 
 ## Running the service
 
-Requires the .NET SDK 11.0. The service refuses to start without an API key or with an invalid setting. Run it from the repository root:
+Requires the .NET SDK 11.0. Run it from the repository root:
 
 ```shell
-dotnet run --project src/Broadridge.Weather.Api -- --ApiKey=<api-key>
+dotnet run --project src/Broadridge.Weather.Api
 ```
 
-The service listens at <http://localhost:5000>. Pass `--urls` to choose another address.
+The [launch profile](src/Broadridge.Weather.Api/Properties/launchSettings.json) runs the service at <http://localhost:5000> in the Development environment, where [appsettings.Development.json](src/Broadridge.Weather.Api/appsettings.Development.json) sets the API key to `local-dev-only`. In any other environment, the service refuses to start until a key is configured:
 
-Settings, given on the command line as above or as environment variables of the same name:
+```shell
+dotnet run --project src/Broadridge.Weather.Api --no-launch-profile -- --ApiKey=<api-key>
+```
+
+[appsettings.json](src/Broadridge.Weather.Api/appsettings.json) holds the other settings. Override any of them on the command line, as above, or with an environment variable of the same name:
 
 - `ApiKey` - the key every request sends as `Authorization: Bearer <api-key>`. Required.
-- `MaxMeasurements` - the most measurements one submission may contain. At least 1; defaults to 1,000,000,000, the limit in the specification.
+- `MaxMeasurements` - the most measurements one submission may contain, at least 1. `appsettings.json` sets 1,000,000,000, the limit in the specification.
 
 ## Submitting measurements
 
@@ -28,7 +32,7 @@ Post JSON Lines to `/measurements/aggregate`. The [sample](samples/measurements.
 ```
 
 ```shell
-curl --data-binary "@samples/measurements.jsonl" -H "Authorization: Bearer <api-key>" -H "Content-Type: text/plain; charset=utf-8" http://localhost:5000/measurements/aggregate
+curl --data-binary "@samples/measurements.jsonl" -H "Authorization: Bearer local-dev-only" -H "Content-Type: text/plain; charset=utf-8" http://localhost:5000/measurements/aggregate
 ```
 
 In Windows PowerShell 5.1, call `curl.exe`: `curl` there is an alias for `Invoke-WebRequest`.
@@ -45,6 +49,7 @@ The response starts only after the whole submission has been read and validated,
 - `400 Bad Request` for a blank line, malformed JSON, or an invalid measurement.
 - `413 Content Too Large` for the first measurement over `MaxMeasurements`.
 - `401 Unauthorized` without the right key, before the body is read.
+- `415 Unsupported Media Type` for a `Content-Type` other than `text/plain`. This check comes before the key check.
 
 The `400` and `413` responses are `application/problem+json` with the line number, counted from 1, and the reason:
 
@@ -56,7 +61,7 @@ The `400` and `413` responses are `application/problem+json` with the line numbe
 
 Where the specification is silent, the service:
 
-- Reads the body as UTF-8 whatever its `Content-Type`, and ignores a leading byte order mark.
+- Reads a `text/plain` body as UTF-8 whatever its `charset`, and ignores a leading byte order mark. A body without `Content-Type` is read the same way.
 - Accepts LF and CRLF line endings.
 - Ignores properties other than `stationName` and `temperature`.
 - Rejects a line that is not valid UTF-8. Invalid bytes are read as U+FFFD, so a correctly encoded U+FFFD is rejected too.

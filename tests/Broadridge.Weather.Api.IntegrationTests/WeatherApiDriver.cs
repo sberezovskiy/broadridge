@@ -22,7 +22,7 @@ public sealed class WeatherApiDriver(HttpClient client, string? apiKey)
 
     public async Task<IReadOnlyList<StationSummary>> AggregateAsync(HttpContent measurements, CancellationToken cancellationToken)
     {
-        measurements.Headers.ContentType = new MediaTypeHeaderValue("text/plain", "utf-8");
+        measurements.Headers.ContentType ??= new MediaTypeHeaderValue("text/plain", "utf-8");
         using var request = new HttpRequestMessage(HttpMethod.Post, "/measurements/aggregate") { Content = measurements };
         if (apiKey is not null)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
