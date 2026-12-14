@@ -1,12 +1,10 @@
 using System.Net.Http.Headers;
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
-namespace Broadridge.Weather.Api;
+namespace Broadridge.Weather.Api.Authentication;
 
 public sealed class ApiKeyAuthenticationHandler(
     IOptionsMonitor<ApiKeyAuthenticationOptions> options,
@@ -22,7 +20,7 @@ public sealed class ApiKeyAuthenticationHandler(
             || !authorization.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase))
             return Task.FromResult(AuthenticateResult.NoResult());
 
-        if (!HasApiKey(authorization.Parameter ?? ""))
+        if (authorization.Parameter != Options.ApiKey)
             return Task.FromResult(AuthenticateResult.Fail("The API key is incorrect."));
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(SchemeName));
@@ -34,8 +32,4 @@ public sealed class ApiKeyAuthenticationHandler(
         Response.Headers.WWWAuthenticate = "Bearer";
         return base.HandleChallengeAsync(properties);
     }
-
-    // A constant-time comparison does not reveal how much of a guessed key is right.
-    private bool HasApiKey(string key) =>
-        CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(Options.ApiKey));
 }

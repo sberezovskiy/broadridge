@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using AwesomeAssertions;
 
-namespace Broadridge.Weather.Api.IntegrationTests;
+namespace Broadridge.Weather.Api.IntegrationTests.Driver;
 
 public sealed class WeatherApiDriver(HttpClient client, string? apiKey)
 {
@@ -18,11 +18,11 @@ public sealed class WeatherApiDriver(HttpClient client, string? apiKey)
     };
 
     public Task<IReadOnlyList<StationSummary>> AggregateAsync(string measurements, CancellationToken cancellationToken) =>
-        AggregateAsync(new StringContent(measurements, Encoding.UTF8), cancellationToken);
+        AggregateAsync(new StringContent(measurements, Encoding.UTF8, "application/jsonl"), cancellationToken);
 
     public async Task<IReadOnlyList<StationSummary>> AggregateAsync(HttpContent measurements, CancellationToken cancellationToken)
     {
-        measurements.Headers.ContentType ??= new MediaTypeHeaderValue("text/plain", "utf-8");
+        measurements.Headers.ContentType ??= new MediaTypeHeaderValue("application/jsonl");
         using var request = new HttpRequestMessage(HttpMethod.Post, "/measurements/aggregate") { Content = measurements };
         if (apiKey is not null)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
@@ -32,7 +32,7 @@ public sealed class WeatherApiDriver(HttpClient client, string? apiKey)
             throw await CreateExceptionAsync(response, cancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType.Should().Be(new MediaTypeHeaderValue("text/plain", "utf-8"));
+        response.Content.Headers.ContentType.Should().Be(new MediaTypeHeaderValue("application/jsonl"));
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         return ParseSummaries(body).ToList();
@@ -53,15 +53,4 @@ public sealed class WeatherApiDriver(HttpClient client, string? apiKey)
 
         return new ApiException(response.StatusCode, problem);
     }
-}
-
-public sealed record StationSummary(string StationName, decimal Min, decimal Mean, decimal Max);
-
-public sealed record Problem(string? Detail = null, long? LineNumber = null);
-
-public sealed class ApiException(HttpStatusCode statusCode, Problem? problem)
-    : Exception($"{(int)statusCode} {statusCode} {problem}")
-{
-    public HttpStatusCode StatusCode { get; } = statusCode;
-    public Problem? Problem { get; } = problem;
 }

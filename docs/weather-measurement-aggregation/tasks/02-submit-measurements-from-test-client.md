@@ -2,7 +2,7 @@
 
 ## Specification
 
-The .NET console test client exercises the weather service. A user configures a measurement count, runs the client, and sees the returned station summaries. The client generates that many UTF-8 JSONL objects. Each line contains a `stationName` string of 1–100 UTF-8 bytes and a numeric `temperature` from `-99.9` to `99.9` inclusive, written in fixed-point notation with exactly one fractional digit (e.g. `12.0`).
+The .NET console test client exercises the weather service. A user configures a measurement count, runs the client, and sees the returned station summaries. The client generates that many UTF-8 JSONL objects. Each line contains a `stationName` string of 1–100 UTF-8 bytes and a numeric `temperature` from `-99.9` to `99.9` inclusive with exactly one fractional digit (e.g. `12.0`).
 
 ## Acceptance
 
@@ -16,7 +16,7 @@ The .NET console test client exercises the weather service. A user configures a 
 
 Add `src/Broadridge.Weather.TestClient/Broadridge.Weather.TestClient.csproj` to the root `Broadridge.Weather.slnx` created by the API task.
 
-The API task supplies the server contract. Send `Authorization: Bearer <api-key>` and `Content-Type: text/plain; charset=utf-8`. A successful response uses the same content type and carries sorted JSONL with `stationName`, `min`, `mean`, and `max`. Generate directly into the request stream and read the response as a stream.
+The API task supplies the server contract. Send `Authorization: Bearer <api-key>` and `Content-Type: application/jsonl`. A successful response uses the same content type and carries sorted JSONL with `stationName`, `min`, `mean`, and `max`. Generate directly into the request stream and read the response as a stream.
 
 ### Proposed approach
 

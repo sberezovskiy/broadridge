@@ -16,10 +16,7 @@ The [launch profile](src/Broadridge.Weather.Api/Properties/launchSettings.json) 
 dotnet run --project src/Broadridge.Weather.Api --no-launch-profile -- --ApiKey=<api-key>
 ```
 
-[appsettings.json](src/Broadridge.Weather.Api/appsettings.json) holds the other settings. Override any of them on the command line, as above, or with an environment variable of the same name:
-
-- `ApiKey` - the key every request sends as `Authorization: Bearer <api-key>`. Required.
-- `MaxMeasurements` - the most measurements one submission may contain, at least 1. `appsettings.json` sets 1,000,000,000, the limit in the specification.
+Every request sends the key as `Authorization: Bearer <api-key>`. Set the `ApiKey` setting on the command line, as above, or with an environment variable of the same name.
 
 ## Submitting measurements
 
@@ -32,12 +29,12 @@ Post JSON Lines to `/measurements/aggregate`. The [sample](samples/measurements.
 ```
 
 ```shell
-curl --data-binary "@samples/measurements.jsonl" -H "Authorization: Bearer local-dev-only" -H "Content-Type: text/plain; charset=utf-8" http://localhost:5000/measurements/aggregate
+curl --data-binary "@samples/measurements.jsonl" -H "Authorization: Bearer local-dev-only" -H "Content-Type: application/jsonl" http://localhost:5000/measurements/aggregate
 ```
 
 In Windows PowerShell 5.1, call `curl.exe`: `curl` there is an alias for `Invoke-WebRequest`.
 
-The response has one line per station, sorted by name:
+The `application/jsonl` response has one line per station, sorted by name:
 
 ```jsonl
 {"stationName":"Bulawayo","min":8.9,"mean":8.9,"max":8.9}
@@ -47,40 +44,42 @@ The response has one line per station, sorted by name:
 The response starts only after the whole submission has been read and validated, so a client receives either every summary or a single error. The first problem stops processing:
 
 - `400 Bad Request` for a blank line, malformed JSON, or an invalid measurement.
-- `413 Content Too Large` for the first measurement over `MaxMeasurements`.
 - `401 Unauthorized` without the right key, before the body is read.
-- `415 Unsupported Media Type` for a `Content-Type` other than `text/plain`. This check comes before the key check.
+- `415 Unsupported Media Type` for a `Content-Type` other than `application/jsonl`. This check comes before the key check.
 
-The `400` and `413` responses are `application/problem+json` with the line number, counted from 1, and the reason:
+The `400` response is `application/problem+json` with the reason in `detail` and the request's `traceId`:
 
 ```json
-{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,"detail":"The temperature must have exactly one fractional digit, as in 12.0.","lineNumber":2}
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,"detail":"The temperature must have exactly one fractional digit, as in 12.0. (Parameter 'temperature')","traceId":"00-e94ea8d03431d1ebde4858b8a4d2267a-0c40b22b088dbd08-02"}
 ```
 
 ## Assumptions
 
 Where the specification is silent, the service:
 
-- Reads a `text/plain` body as UTF-8 whatever its `charset`, and ignores a leading byte order mark. A body without `Content-Type` is read the same way.
+- Reads the body as UTF-8, as JSON Lines requires, whatever `charset` the `Content-Type` names, and ignores a leading byte order mark. A body without `Content-Type` is read the same way.
+- Reads bytes that are not valid UTF-8 as U+FFFD instead of rejecting them, so a station name with such bytes is summarized under the name with U+FFFD.
 - Accepts LF and CRLF line endings.
 - Ignores properties other than `stationName` and `temperature`.
-- Rejects a line that is not valid UTF-8. Invalid bytes are read as U+FFFD, so a correctly encoded U+FFFD is rejected too.
 - Rejects a station name with an unpaired surrogate escape such as `\ud800`.
+- Counts a temperature's fractional digits after reading it as `decimal`, so an exponent with one resulting fractional digit, such as `1.25e1` for `12.5`, is accepted.
 - Accepts the `Bearer` scheme in any letter case.
 - Returns the mean with as many digits as `decimal` division gives: for `10.0`, `10.0`, and `10.1` it is `10.033333333333333333333333333`.
 
 ## Design decisions
 
-- The service reads the body line by line as it arrives and keeps one running summary per station. Memory therefore depends on the number of distinct station names, not on the size of a submission.
-- Each line is parsed on its own. The JSON Lines mode of `System.Text.Json` accepts blank lines and can report the wrong line number for malformed JSON.
-- A temperature's JSON spelling is checked before conversion, and temperatures are summed as `decimal`, so the mean is exact rather than a binary floating-point approximation.
-- A submission is limited by its number of measurements, not by its size in bytes, so the route lifts Kestrel's default limit of 30,000,000 bytes.
-- Station names are grouped with a culture-independent, case-insensitive comparison and sorted in invariant culture order, which puts `Évora` before `Faro`.
+- The service reads the body line by line as it arrives and keeps one running summary per station. Memory therefore depends on the number of distinct station names and the length of the longest line, not on the size of a submission.
+- Each line is parsed on its own, because the JSON Lines mode of `System.Text.Json` accepts blank lines and does not require one value per line.
+- Each line is deserialized into a measurement with strict `System.Text.Json` options, which reject missing, null, and mistyped fields. The rules of the specification belong to the measurement's constructor, so every measurement is valid however it is created.
+- Temperatures are read and summed as `decimal`, so a temperature keeps its written fractional digits for the check, and the mean is exact rather than a binary floating-point approximation.
+- A submission can exceed 10 GB, so the route lifts Kestrel's default limit of 30,000,000 bytes.
+- Each measurement's station name is brought to invariant title case when the measurement is created, so names that differ only in letter case form one station. Summaries are sorted in invariant culture order, which puts `Évora` before `Faro`.
 
 ## Performance considerations
 
-- A Release build read 1 GB with 21,900,000 measurements of 8 stations in about 9 seconds over loopback on the development machine, about 2,400,000 measurements per second. At that rate, 1,000,000,000 measurements take about 7 minutes. Most of the time goes to the string and JSON document created for each line; reading UTF-8 bytes directly with `PipeReader` and `Utf8JsonReader` would avoid both.
+- A Release build read 1 GB with 21,900,000 measurements of 8 stations in about 9 seconds over loopback on the development machine, about 2,400,000 measurements per second. At that rate, 1,000,000,000 measurements take about 7 minutes. Most of the time goes to decoding each line into a string and deserializing it; reading UTF-8 bytes directly with `PipeReader` and `Utf8JsonReader` would avoid the string.
 - The service does not limit the number of distinct station names. A submission with millions of distinct names needs memory for each of them.
+- The service does not limit the length of a line and holds each line in memory whole. A submission without line breaks, such as one large JSON array, needs memory for all of it.
 - A large submission holds its connection for minutes. A proxy in front of the service must allow such long requests and unlimited request bodies.
 
 ## Tests

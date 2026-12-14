@@ -11,11 +11,11 @@ Each line contains one JSON object with the following fields.
 | Field | Valid values |
 | --- | --- |
 | `stationName` | A string whose decoded value occupies 1–100 bytes in UTF-8, including spaces and punctuation. |
-| `temperature` | A number from `-99.9` to `99.9` inclusive, written in fixed-point notation with exactly one fractional digit (e.g. `12.0`). |
+| `temperature` | A number from `-99.9` to `99.9` inclusive with exactly one fractional digit (e.g. `12.0`). |
 
 One submission can contain up to 1,000,000,000 measurements and exceed 10 GB. The service processes measurements as they arrive and keeps a running summary per station in memory. Memory for the summaries grows with the number of distinct station names.
 
-An authenticated request with a zero-byte body returns `200 OK` with an empty body (zero stations). A valid final record may omit the trailing newline. On the first blank line, malformed JSON, or invalid measurement, return `400 Bad Request` with an `application/problem+json` body giving the 1-based line number and reason.
+An authenticated request with a zero-byte body returns `200 OK` with an empty body (zero stations). A valid final record may omit the trailing newline. On the first blank line, malformed JSON, or invalid measurement, return `400 Bad Request` with an `application/problem+json` body giving the reason.
 
 ### Station summaries
 

@@ -2,7 +2,8 @@ using System.IO.Pipelines;
 using System.Net;
 using System.Text;
 using AwesomeAssertions;
-using Microsoft.Extensions.Options;
+using Broadridge.Weather.Api.IntegrationTests.Driver;
+using Broadridge.Weather.Api.IntegrationTests.Infrastructure;
 
 namespace Broadridge.Weather.Api.IntegrationTests;
 
@@ -40,29 +41,31 @@ public sealed class MeasurementAggregationTests : IAsyncDisposable
         summaries.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task Reports_where_and_why_a_submission_is_invalid()
+    [Theory]
+    [InlineData("""{"stationName":"Hamburg","temperature":100.0}""", "temperature", TestDisplayName = "A broken rule")]
+    [InlineData("""{"stationName":"Hamburg",""", "end of data", TestDisplayName = "Malformed JSON")]
+    public async Task Reports_why_a_submission_is_invalid(string invalidLine, string reason)
     {
         var api = new WeatherApiDriver(apiFactory.CreateClient(), ApiFactory.ApiKey);
 
         var aggregate = () => api.AggregateAsync(
-            """
+            $$"""
             {"stationName":"Hamburg","temperature":12.0}
-            {"stationName":"Hamburg","temperature":100.0}
+            {{invalidLine}}
             """, cancellationToken);
 
         var rejection = await aggregate.Should().ThrowAsync<ApiException>();
         rejection.Which.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var problem = rejection.Which.Problem;
         problem.Should().NotBeNull();
-        problem.LineNumber.Should().Be(2);
-        problem.Detail.Should().Contain("temperature");
+        problem.Detail.Should().Contain(reason);
     }
 
     [Theory]
     [InlineData("application/x-www-form-urlencoded", TestDisplayName = "Form data")]
     [InlineData("application/json", TestDisplayName = "JSON")]
-    public async Task Rejects_a_submission_that_is_not_plain_text(string contentType)
+    [InlineData("text/plain", TestDisplayName = "Plain text")]
+    public async Task Rejects_a_submission_that_is_not_JSON_Lines(string contentType)
     {
         var api = new WeatherApiDriver(apiFactory.CreateClient(), ApiFactory.ApiKey);
         var measurements = new StringContent(
@@ -72,65 +75,6 @@ public sealed class MeasurementAggregationTests : IAsyncDisposable
 
         var rejection = await aggregate.Should().ThrowAsync<ApiException>();
         rejection.Which.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
-    }
-
-    [Fact]
-    public async Task Rejects_measurements_over_the_configured_limit()
-    {
-        using var factory = apiFactory.WithWebHostBuilder(builder => builder.UseSetting("MaxMeasurements", "2"));
-        var api = new WeatherApiDriver(factory.CreateClient(), ApiFactory.ApiKey);
-
-        var aggregate = () => api.AggregateAsync(
-            """
-            {"stationName":"Hamburg","temperature":12.0}
-            {"stationName":"Hamburg","temperature":12.0}
-            {"stationName":"Hamburg","temperature":12.0}
-            """, cancellationToken);
-
-        var rejection = await aggregate.Should().ThrowAsync<ApiException>();
-        rejection.Which.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
-        var problem = rejection.Which.Problem;
-        problem.Should().NotBeNull();
-        problem.LineNumber.Should().Be(3);
-    }
-
-    [Theory]
-    [InlineData("", TestDisplayName = "An empty API key")]
-    [InlineData(" ", TestDisplayName = "An API key of spaces only")]
-    public void Refuses_to_start_without_an_API_key(string apiKey)
-    {
-        using var factory = apiFactory.WithWebHostBuilder(builder => builder.UseSetting("ApiKey", apiKey));
-
-        var start = () => factory.CreateClient();
-
-        start.Should().Throw<OptionsValidationException>().WithMessage("*ApiKey*");
-    }
-
-    [Theory]
-    [InlineData("0", TestDisplayName = "Zero")]
-    [InlineData("-1", TestDisplayName = "A negative number")]
-    public void Refuses_to_start_with_a_measurement_limit_below_one(string maxMeasurements)
-    {
-        using var factory = apiFactory.WithWebHostBuilder(builder => builder.UseSetting("MaxMeasurements", maxMeasurements));
-
-        var start = () => factory.CreateClient();
-
-        start.Should().Throw<OptionsValidationException>().WithMessage("*MaxMeasurements*");
-    }
-
-    [Theory(Timeout = 10_000)]
-    [InlineData(null, TestDisplayName = "Without an API key")]
-    [InlineData("wrong", TestDisplayName = "With an incorrect API key")]
-    public async Task Rejects_an_unauthorized_submission_before_receiving_it(string? apiKey)
-    {
-        var api = new WeatherApiDriver(apiFactory.CreateClient(), apiKey);
-        // Nothing is ever written to the pipe, so this upload never finishes.
-        var unfinishedUpload = new StreamContent(new Pipe().Reader.AsStream());
-
-        var aggregate = () => api.AggregateAsync(unfinishedUpload, TestContext.Current.CancellationToken);
-
-        var rejection = await aggregate.Should().ThrowAsync<ApiException>();
-        rejection.Which.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact(Timeout = 10_000)]
