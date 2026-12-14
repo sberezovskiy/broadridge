@@ -1,9 +1,10 @@
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json;
 
 namespace Broadridge.Weather.Api.Measurements;
 
-public sealed class MeasurementReader
+public static class MeasurementReader
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -14,11 +15,11 @@ public sealed class MeasurementReader
 
     /// <summary>Reads one measurement from each line of UTF-8 JSONL as the lines arrive.</summary>
     /// <exception cref="InvalidDataException">A line is not a valid measurement. The message gives the reason.</exception>
-    public async IAsyncEnumerable<Measurement> ReadAllAsync(
+    public static async IAsyncEnumerable<Measurement> ReadAllAsync(
         Stream stream,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        using var reader = new StreamReader(stream, leaveOpen: true);
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
 
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
             yield return Parse(line);

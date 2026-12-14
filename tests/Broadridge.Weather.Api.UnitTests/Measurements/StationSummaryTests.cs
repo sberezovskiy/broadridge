@@ -5,54 +5,28 @@ namespace Broadridge.Weather.Api.UnitTests.Measurements;
 
 public sealed class StationSummaryTests
 {
-    [Fact]
-    public void Summarizes_a_single_measurement()
+    [Theory]
+    [InlineData("NEW YORK", "New York", TestDisplayName = "Uppercase name")]
+    [InlineData("st. john's", "St. John's", TestDisplayName = "Name with punctuation")]
+    public void Writes_the_station_name_in_title_case(string submittedName, string expectedName)
     {
-        var summary = new StationSummary(new Measurement("Whatever", 8.9m));
+        var summary = new StationSummary(submittedName, new TemperatureStatistics(12.0m));
 
-        summary.Min.Should().Be(8.9m);
-        summary.Mean.Should().Be(8.9m);
-        summary.Max.Should().Be(8.9m);
+        summary.StationName.Should().Be(expectedName);
     }
 
     [Fact]
-    public void Finds_the_lowest_and_highest_temperatures()
+    public void Captures_the_statistics_at_the_time_of_creation()
     {
-        var summary = new StationSummary(new Measurement("Whatever", 8.9m));
-        summary.Add(new Measurement("Whatever", 34.2m));
-        summary.Add(new Measurement("Whatever", -5.0m));
-        summary.Add(new Measurement("Whatever", 12.0m));
+        var statistics = new TemperatureStatistics(10.0m);
+        statistics.Add(20.0m);
 
-        summary.Min.Should().Be(-5.0m);
-        summary.Max.Should().Be(34.2m);
-    }
+        var summary = new StationSummary("Hamburg", statistics);
+        statistics.Add(5.0m);
+        statistics.Add(30.0m);
 
-    [Fact]
-    public void Calculates_the_mean_without_rounding_to_tenths()
-    {
-        var summary = new StationSummary(new Measurement("Whatever", 12.0m));
-        summary.Add(new Measurement("Whatever", 12.1m));
-
-        summary.Mean.Should().Be(12.05m);
-    }
-
-    [Fact]
-    public void Includes_every_identical_measurement_in_the_mean()
-    {
-        var summary = new StationSummary(new Measurement("Whatever", 10.0m));
-        summary.Add(new Measurement("Whatever", 10.0m));
-        summary.Add(new Measurement("Whatever", 40.0m));
-
-        summary.Mean.Should().Be(20.0m);
-    }
-
-    [Fact]
-    public void Rejects_a_measurement_of_another_station()
-    {
-        var summary = new StationSummary(new Measurement("New York", 12.0m));
-
-        var add = () => summary.Add(new Measurement("Hamburg", 12.0m));
-
-        add.Should().Throw<ArgumentException>().WithParameterName("measurement");
+        summary.Min.Should().Be(10.0m);
+        summary.Mean.Should().Be(15.0m);
+        summary.Max.Should().Be(20.0m);
     }
 }

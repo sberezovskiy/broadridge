@@ -6,9 +6,11 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Broadridge.Weather.Api/Broadridge.Weather.Api.csproj" />
+    <Project Path="src/Broadridge.Weather.TestClient/Broadridge.Weather.TestClient.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Broadridge.Weather.Api.IntegrationTests/Broadridge.Weather.Api.IntegrationTests.csproj" />
     <Project Path="tests/Broadridge.Weather.Api.UnitTests/Broadridge.Weather.Api.UnitTests.csproj" />
+    <Project Path="tests/Broadridge.Weather.TestClient.IntegrationTests/Broadridge.Weather.TestClient.IntegrationTests.csproj" />
   </Folder>
 </Solution>

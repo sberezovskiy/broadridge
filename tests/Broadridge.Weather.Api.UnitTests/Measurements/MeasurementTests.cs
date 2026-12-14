@@ -28,14 +28,12 @@ public sealed class MeasurementTests
         create.Should().Throw<ArgumentException>().WithParameterName("stationName");
     }
 
-    [Theory]
-    [InlineData("NEW YORK", "New York", TestDisplayName = "Uppercase name")]
-    [InlineData("st. john's", "St. John's", TestDisplayName = "Name with punctuation")]
-    public void Writes_the_station_name_in_title_case(string submittedName, string expectedName)
+    [Fact]
+    public void Preserves_the_submitted_station_name()
     {
-        var measurement = new Measurement(submittedName, 12.0m);
+        var measurement = new Measurement("NEW YORK", 12.0m);
 
-        measurement.StationName.Should().Be(expectedName);
+        measurement.StationName.Should().Be("NEW YORK");
     }
 
     [Theory]
@@ -44,9 +42,11 @@ public sealed class MeasurementTests
     [InlineData("99.9", TestDisplayName = "Highest temperature")]
     public void Accepts_temperature_within_range(string temperature)
     {
-        var measurement = new Measurement("Whatever", Decimal(temperature));
+        var value = ParseTemperature(temperature);
 
-        measurement.Temperature.Should().Be(Decimal(temperature));
+        var measurement = new Measurement("Whatever", value);
+
+        measurement.Temperature.Should().Be(value);
     }
 
     [Theory]
@@ -54,7 +54,7 @@ public sealed class MeasurementTests
     [InlineData("100.0", TestDisplayName = "Above the highest")]
     public void Rejects_temperature_outside_range(string temperature)
     {
-        var create = () => new Measurement("Whatever", Decimal(temperature));
+        var create = () => new Measurement("Whatever", ParseTemperature(temperature));
 
         create.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("temperature");
     }
@@ -65,11 +65,11 @@ public sealed class MeasurementTests
     [InlineData("12.01", TestDisplayName = "Hundredths")]
     public void Rejects_temperature_without_exactly_one_fractional_digit(string temperature)
     {
-        var create = () => new Measurement("Whatever", Decimal(temperature));
+        var create = () => new Measurement("Whatever", ParseTemperature(temperature));
 
         create.Should().Throw<ArgumentException>().WithParameterName("temperature");
     }
 
     // A decimal keeps the fractional digits it is written with, which an attribute argument cannot express.
-    private static decimal Decimal(string value) => decimal.Parse(value, CultureInfo.InvariantCulture);
+    private static decimal ParseTemperature(string value) => decimal.Parse(value, CultureInfo.InvariantCulture);
 }

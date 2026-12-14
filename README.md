@@ -1,6 +1,6 @@
 # Broadridge Weather
 
-An ASP.NET Core service that takes a stream of weather measurements and returns the minimum, mean, and maximum temperature for each station. The [specification](docs/weather-measurement-aggregation/spec.md) defines the input and output, and the [design](docs/weather-measurement-aggregation/design.md) describes how the service is built.
+An ASP.NET Core service that takes a stream of weather measurements and returns the minimum, mean, and maximum temperature for each station, and a console test client that submits generated measurements to it. The [specification](docs/weather-measurement-aggregation/spec.md) defines the input and output, and the [design](docs/weather-measurement-aggregation/design.md) describes how the service is built.
 
 ## Running the service
 
@@ -53,11 +53,31 @@ The `400` response is `application/problem+json` with the reason in `detail` and
 {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,"detail":"The temperature must have exactly one fractional digit, as in 12.0. (Parameter 'temperature')","traceId":"00-e94ea8d03431d1ebde4858b8a4d2267a-0c40b22b088dbd08-02"}
 ```
 
+## Running the test client
+
+The [test client](src/Broadridge.Weather.TestClient) generates measurements for ten stations with random temperatures and sends them to the service as it generates them, so it never holds a submission in memory. It writes the service's JSONL response to standard output. With the service running as above, run it from the repository root:
+
+```shell
+dotnet run --project src/Broadridge.Weather.TestClient -- --Count 1 --ApiKey local-dev-only
+```
+
+```jsonl
+{"stationName":"Roseau","min":-7.9,"mean":-7.9,"max":-7.9}
+```
+
+Command-line arguments override environment variables of the same name.
+
+- `Count` is the required number of measurements to submit. Use a non-negative integer.
+- `ApiKey` is the required API key for the service.
+- `ServiceUrl` defaults to `http://localhost:5000`.
+
+The client writes the elapsed time to standard error and the JSONL response to standard output. If the service rejects the submission, the client stops with an exception that names the status code, such as `401 (Unauthorized)` for a wrong key.
+
 ## Assumptions
 
 Where the specification is silent, the service:
 
-- Reads the body as UTF-8, as JSON Lines requires, whatever `charset` the `Content-Type` names, and ignores a leading byte order mark. A body without `Content-Type` is read the same way.
+- Reads the body as UTF-8, as JSON Lines requires, whatever `charset` the `Content-Type` names, and ignores a leading UTF-8 byte order mark. UTF-16 and UTF-32 submissions with a byte order mark return `400`. A body without `Content-Type` is read the same way.
 - Reads bytes that are not valid UTF-8 as U+FFFD instead of rejecting them, so a station name with such bytes is summarized under the name with U+FFFD.
 - Accepts LF and CRLF line endings.
 - Ignores properties other than `stationName` and `temperature`.
@@ -73,11 +93,11 @@ Where the specification is silent, the service:
 - Each line is deserialized into a measurement with strict `System.Text.Json` options, which reject missing, null, and mistyped fields. The rules of the specification belong to the measurement's constructor, so every measurement is valid however it is created.
 - Temperatures are read and summed as `decimal`, so a temperature keeps its written fractional digits for the check, and the mean is exact rather than a binary floating-point approximation.
 - A submission can exceed 10 GB, so the route lifts Kestrel's default limit of 30,000,000 bytes.
-- Each measurement's station name is brought to invariant title case when the measurement is created, so names that differ only in letter case form one station. Summaries are sorted in invariant culture order, which puts `Évora` before `Faro`.
+- The service groups station names with `StringComparer.InvariantCultureIgnoreCase`. It formats the first spelling of each name in invariant title case once per station and sorts the results by the formatted name in invariant culture order, which puts `Évora` before `Faro`.
 
 ## Performance considerations
 
-- A Release build read 1 GB with 21,900,000 measurements of 8 stations in about 9 seconds over loopback on the development machine, about 2,400,000 measurements per second. At that rate, 1,000,000,000 measurements take about 7 minutes. Most of the time goes to decoding each line into a string and deserializing it; reading UTF-8 bytes directly with `PipeReader` and `Utf8JsonReader` would avoid the string.
+- A Release build read 1 GB with 21,900,000 measurements of 8 stations in about 9 seconds over loopback on the development machine, about 2,400,000 measurements per second. A run of the test client with 1,000,000,000 measurements of 10 stations against a Release build took 6 minutes 46 seconds over loopback on the same machine, about 2,460,000 measurements per second, and returned the 10 summaries. Most of the time goes to decoding each line into a string and deserializing it; reading UTF-8 bytes directly with `PipeReader` and `Utf8JsonReader` would avoid the string.
 - The service does not limit the number of distinct station names. A submission with millions of distinct names needs memory for each of them.
 - The service does not limit the length of a line and holds each line in memory whole. A submission without line breaks, such as one large JSON array, needs memory for all of it.
 - A large submission holds its connection for minutes. A proxy in front of the service must allow such long requests and unlimited request bodies.
@@ -88,4 +108,4 @@ Where the specification is silent, the service:
 dotnet test
 ```
 
-The unit tests cover the rules for reading and aggregating measurements. The integration tests host the API in process with `WebApplicationFactory`, send requests through its HTTP contract, and need no external services.
+The unit tests cover the rules for reading and aggregating measurements. The API integration tests host the API in process with `WebApplicationFactory` and send requests through its HTTP contract. The test client's integration tests send generated measurements through the client to the API hosted the same way, and check the number of lines sent and the response copied to the output stream. No test needs external services.

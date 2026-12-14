@@ -23,11 +23,24 @@ public sealed class MeasurementReaderTests
     }
 
     [Fact]
-    public async Task Ignores_a_byte_order_mark()
+    public async Task Ignores_a_UTF8_byte_order_mark()
     {
         var measurements = await ReadAsync("\uFEFF" + """{"stationName":"Hamburg","temperature":12.0}""");
 
         measurements.Should().Equal(new Measurement("Hamburg", 12.0m));
+    }
+
+    [Theory]
+    [InlineData("utf-16")]
+    [InlineData("utf-32")]
+    public async Task Rejects_other_encodings_even_with_a_byte_order_mark(string encodingName)
+    {
+        var encoding = Encoding.GetEncoding(encodingName);
+        var line = encoding.GetBytes("""{"stationName":"Hamburg","temperature":12.0}""");
+
+        var read = () => ReadAsync([.. encoding.GetPreamble(), .. line]);
+
+        await read.Should().ThrowAsync<InvalidDataException>();
     }
 
     [Fact]
@@ -82,10 +95,11 @@ public sealed class MeasurementReaderTests
         await read.Should().ThrowAsync<InvalidDataException>();
     }
 
-    private static async Task<List<Measurement>> ReadAsync(string jsonl)
+    private static Task<List<Measurement>> ReadAsync(string jsonl) => ReadAsync(Encoding.UTF8.GetBytes(jsonl));
+
+    private static async Task<List<Measurement>> ReadAsync(byte[] bytes)
     {
-        var reader = new MeasurementReader();
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(jsonl));
-        return await reader.ReadAllAsync(stream, TestContext.Current.CancellationToken).ToListAsync();
+        using var stream = new MemoryStream(bytes);
+        return await MeasurementReader.ReadAllAsync(stream, TestContext.Current.CancellationToken).ToListAsync();
     }
 }

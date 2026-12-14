@@ -7,12 +7,8 @@ using Microsoft.Extensions.Options;
 
 namespace Broadridge.Weather.Api.IntegrationTests;
 
-public sealed class AuthenticationTests : IAsyncDisposable
+public sealed class AuthenticationTests(ApiFactory apiFactory) : IClassFixture<ApiFactory>
 {
-    private readonly ApiFactory apiFactory = new();
-
-    public ValueTask DisposeAsync() => apiFactory.DisposeAsync();
-
     [Theory]
     [InlineData("", TestDisplayName = "An empty API key")]
     [InlineData(" ", TestDisplayName = "An API key of spaces only")]

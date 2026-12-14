@@ -7,18 +7,14 @@ using Broadridge.Weather.Api.IntegrationTests.Infrastructure;
 
 namespace Broadridge.Weather.Api.IntegrationTests;
 
-public sealed class MeasurementAggregationTests : IAsyncDisposable
+public sealed class MeasurementAggregationTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private readonly CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-    private readonly ApiFactory apiFactory = new();
-
-    public ValueTask DisposeAsync() => apiFactory.DisposeAsync();
+    private readonly WeatherApiDriver api = new(factory.CreateClient(), ApiFactory.ApiKey);
 
     [Fact]
     public async Task Summarizes_temperatures_by_station()
     {
-        var api = new WeatherApiDriver(apiFactory.CreateClient(), ApiFactory.ApiKey);
-
         var summaries = await api.AggregateAsync(
             """
             {"stationName":"ST. JOHN'S","temperature":12.0}
@@ -32,10 +28,21 @@ public sealed class MeasurementAggregationTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Sorts_summaries_by_station_name_in_invariant_culture_order()
+    {
+        var summaries = await api.AggregateAsync(
+            """
+            {"stationName":"Zürich","temperature":12.0}
+            {"stationName":"Évora","temperature":12.0}
+            {"stationName":"Faro","temperature":12.0}
+            """, cancellationToken);
+
+        summaries.Select(summary => summary.StationName).Should().Equal("Évora", "Faro", "Zürich");
+    }
+
+    [Fact]
     public async Task Returns_no_summaries_for_an_empty_submission()
     {
-        var api = new WeatherApiDriver(apiFactory.CreateClient(), ApiFactory.ApiKey);
-
         var summaries = await api.AggregateAsync("", cancellationToken);
 
         summaries.Should().BeEmpty();
@@ -46,8 +53,6 @@ public sealed class MeasurementAggregationTests : IAsyncDisposable
     [InlineData("""{"stationName":"Hamburg",""", "end of data", TestDisplayName = "Malformed JSON")]
     public async Task Reports_why_a_submission_is_invalid(string invalidLine, string reason)
     {
-        var api = new WeatherApiDriver(apiFactory.CreateClient(), ApiFactory.ApiKey);
-
         var aggregate = () => api.AggregateAsync(
             $$"""
             {"stationName":"Hamburg","temperature":12.0}
@@ -67,7 +72,6 @@ public sealed class MeasurementAggregationTests : IAsyncDisposable
     [InlineData("text/plain", TestDisplayName = "Plain text")]
     public async Task Rejects_a_submission_that_is_not_JSON_Lines(string contentType)
     {
-        var api = new WeatherApiDriver(apiFactory.CreateClient(), ApiFactory.ApiKey);
         var measurements = new StringContent(
             """{"stationName":"Hamburg","temperature":12.0}""", Encoding.UTF8, contentType);
 
@@ -80,7 +84,6 @@ public sealed class MeasurementAggregationTests : IAsyncDisposable
     [Fact(Timeout = 10_000)]
     public async Task Rejects_an_invalid_measurement_before_the_upload_finishes()
     {
-        var api = new WeatherApiDriver(apiFactory.CreateClient(), ApiFactory.ApiKey);
         var pipe = new Pipe();
         await pipe.Writer.WriteAsync(
             ("""{"stationName":"Hamburg","temperature":100.0}"""u8 + "\n"u8).ToArray(),

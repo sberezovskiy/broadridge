@@ -6,7 +6,7 @@ namespace Broadridge.Weather.Api.Measurements;
 [ApiController]
 [Authorize]
 [Route("measurements")]
-public sealed class MeasurementsController(MeasurementReader reader) : ControllerBase
+public sealed class MeasurementsController : ControllerBase
 {
     [HttpPost("aggregate")]
     [Consumes("application/jsonl")]
@@ -14,17 +14,22 @@ public sealed class MeasurementsController(MeasurementReader reader) : Controlle
     [DisableRequestSizeLimit]
     public async Task<ActionResult<IReadOnlyList<StationSummary>>> Aggregate(CancellationToken cancellationToken)
     {
-        var aggregator = new MeasurementAggregator();
+        var statistics = new TemperatureStatisticsByStation();
         try
         {
-            await foreach (var measurement in reader.ReadAllAsync(Request.Body, cancellationToken))
-                aggregator.Add(measurement);
+            await foreach (var measurement in MeasurementReader.ReadAllAsync(Request.Body, cancellationToken))
+                statistics.Add(measurement);
         }
         catch (InvalidDataException exception)
         {
             return Problem(detail: exception.Message, statusCode: StatusCodes.Status400BadRequest);
         }
 
-        return Ok(aggregator.GetSummaries());
+        var summaries = statistics
+            .Select(station => new StationSummary(station.StationName, station.Statistics))
+            .OrderBy(summary => summary.StationName, StringComparer.InvariantCulture)
+            .ToList();
+
+        return Ok(summaries);
     }
 }

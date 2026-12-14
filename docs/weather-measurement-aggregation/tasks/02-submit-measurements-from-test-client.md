@@ -6,9 +6,9 @@ The .NET console test client exercises the weather service. A user configures a 
 
 ## Acceptance
 
-- [ ] With the service running, the client generates exactly the configured number of valid JSONL measurements and submits them to `POST /measurements/aggregate` using the configured Bearer API key.
-- [ ] The client prints the successful response as JSONL. Each printed row contains the station name, minimum, mean, and maximum returned by the service, in the same order.
-- [ ] A one-time run with 1,000,000,000 measurements succeeds against the service, and the README reports its duration.
+- [x] With the service running, the client generates exactly the configured number of valid JSONL measurements and submits them to `POST /measurements/aggregate` using the configured Bearer API key.
+- [x] The client prints the successful response as JSONL. Each printed row contains the station name, minimum, mean, and maximum returned by the service, in the same order.
+- [x] A one-time run with 1,000,000,000 measurements succeeds against the service, and the README reports its duration.
 
 ## Design
 

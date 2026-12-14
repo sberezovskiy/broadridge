@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace Broadridge.Weather.Api.Measurements;
@@ -16,7 +15,7 @@ public sealed record Measurement
         if (temperature is < -99.9m or > 99.9m)
             throw new ArgumentOutOfRangeException(nameof(temperature), "The temperature must be from -99.9 to 99.9.");
 
-        StationName = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(stationName.ToLowerInvariant());
+        StationName = stationName;
         Temperature = temperature;
     }
 
